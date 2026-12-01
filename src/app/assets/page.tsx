@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Coins, Gavel, Lock, Play, Plus, RefreshCw, ShieldAlert, Unlock } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
+import { TxProofBadge } from "@/components/TxProofBadge";
 import { api, formatNumber, truncateAddress } from "@/lib/api";
-import type { ClawbackEvent, TokenizedAsset } from "@/lib/types";
+import type { ClawbackEvent, SupplyLedgerEntry, TokenizedAsset } from "@/lib/types";
 
 export default function AssetsPage() {
   const [assets, setAssets] = useState<TokenizedAsset[]>([]);
   const [clawbacks, setClawbacks] = useState<ClawbackEvent[]>([]);
+  const [supplyEntries, setSupplyEntries] = useState<Array<SupplyLedgerEntry & { asset_code: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -45,6 +47,17 @@ export default function AssetsPage() {
       const [aRes, cRes] = await Promise.all([api.listAssets(), api.listClawbacks()]);
       setAssets(aRes.assets);
       setClawbacks(cRes.clawback_events);
+      const ledgerGroups = await Promise.all(
+        aRes.assets.map(async (asset) => {
+          const res = await api.listSupplyLedger(asset.id);
+          return res.entries.map((entry) => ({ ...entry, asset_code: asset.asset_code }));
+        })
+      );
+      setSupplyEntries(
+        ledgerGroups
+          .flat()
+          .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      );
       if (aRes.assets.length > 0) {
         setMintAssetId((prev) => prev || aRes.assets[0].id);
         setCbAssetId((prev) => prev || aRes.assets[0].id);
@@ -563,10 +576,70 @@ export default function AssetsPage() {
                           </button>
                         </div>
                       ) : (
-                        <span className="text-xs font-mono-num text-slate-400">
-                          {ev.stellar_tx_hash ? `TX ${ev.stellar_tx_hash.slice(0, 10)}…` : "Closed"}
-                        </span>
+                        ev.stellar_tx_hash ? (
+                          <TxProofBadge txHash={ev.stellar_tx_hash} />
+                        ) : (
+                          <span className="text-xs font-mono-num text-slate-400">Closed</span>
+                        )
                       )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Supply & Mint On-Chain Transaction Ledger */}
+      <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+        <div className="border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-900">
+            Mint & Supply Transaction Proofs
+          </h2>
+          <span className="text-xs text-slate-500">
+            {supplyEntries.length} recorded on-chain supply tx(s)
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+              <tr>
+                <th className="px-5 py-3">Asset</th>
+                <th className="px-5 py-3">Operation</th>
+                <th className="px-5 py-3">Account</th>
+                <th className="px-5 py-3 text-right">Amount</th>
+                <th className="px-5 py-3">Status</th>
+                <th className="px-5 py-3 text-right">Stellar TX Proof</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {supplyEntries.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-6 text-center text-slate-400">
+                    No mint or clawback supply transactions yet.
+                  </td>
+                </tr>
+              ) : (
+                supplyEntries.map((entry) => (
+                  <tr key={entry.id}>
+                    <td className="px-5 py-3 font-mono-num text-xs font-semibold text-slate-900">
+                      {entry.asset_code}
+                    </td>
+                    <td className="px-5 py-3 capitalize text-xs font-medium text-slate-700">
+                      {entry.entry_type}
+                    </td>
+                    <td className="px-5 py-3 font-mono-num text-xs text-slate-600">
+                      {truncateAddress(entry.destination_account_id, 8, 6)}
+                    </td>
+                    <td className="px-5 py-3 text-right font-mono-num text-xs font-semibold">
+                      {formatNumber(entry.amount, 4)}
+                    </td>
+                    <td className="px-5 py-3">
+                      <StatusBadge status={entry.status} />
+                    </td>
+                    <td className="px-5 py-3 text-right">
+                      <TxProofBadge txHash={entry.stellar_tx_hash} />
                     </td>
                   </tr>
                 ))

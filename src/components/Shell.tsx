@@ -7,6 +7,7 @@ import {
   BookOpenCheck,
   CalendarClock,
   Coins,
+  FileCheck2,
   LayoutDashboard,
   Send,
   ShieldCheck,
@@ -19,6 +20,7 @@ const NAV_ITEMS = [
   { href: "/corporate-actions", label: "Corporate Actions", module: "Module 3", icon: CalendarClock },
   { href: "/disbursement", label: "Disbursement Pipeline", module: "Module 4", icon: Send },
   { href: "/accounting", label: "Accounting & Audit", module: "Module 5", icon: BookOpenCheck },
+  { href: "/proofs", label: "Proof of Transaction", module: "Audit", icon: FileCheck2 },
 ];
 
 export function Shell({ children }: { children: React.ReactNode }) {

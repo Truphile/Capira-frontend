@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertOctagon, Play, RefreshCw, RotateCw, Send } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
+import { TxProofBadge } from "@/components/TxProofBadge";
 import { api, formatNumber, truncateAddress } from "@/lib/api";
 import type { DeadLetterPayment, DisbursementRun, PaymentInstruction } from "@/lib/types";
 
@@ -268,9 +269,11 @@ export default function DisbursementPage() {
                       <StatusBadge status={inst.status} />
                     </td>
                     <td className="px-5 py-3 text-xs font-mono-num text-slate-500">
-                      {inst.stellar_tx_hash
-                        ? truncateAddress(inst.stellar_tx_hash, 10, 8)
-                        : inst.last_error || "—"}
+                      {inst.stellar_tx_hash ? (
+                        <TxProofBadge txHash={inst.stellar_tx_hash} />
+                      ) : (
+                        inst.last_error || "—"
+                      )}
                     </td>
                   </tr>
                 ))}

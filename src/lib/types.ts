@@ -255,3 +255,104 @@ export interface ReconciliationReport {
   soroban_commitment_verified: boolean;
   generated_at: string;
 }
+
+export interface SupplyLedgerEntry {
+  id: string;
+  asset_id: string;
+  entry_type: "mint" | "burn" | "redeem" | "clawback";
+  amount: string;
+  destination_account_id: string | null;
+  status: string;
+  stellar_tx_hash: string;
+  created_at: string;
+}
+
+export interface OnChainAuthorizationRecord {
+  id: string;
+  wallet_approval_id: string;
+  wallet_account_id: string | null;
+  asset_id: string | null;
+  stellar_tx_hash: string;
+  operation_type: "authorize" | "deauthorize";
+  submitted_at: string;
+  confirmed_at: string | null;
+}
+
+export interface TransactionProof {
+  proof_id: string;
+  module: string;
+  tx_type:
+    | "mint"
+    | "clawback"
+    | "burn"
+    | "redeem"
+    | "asset_config"
+    | "trustline_auth"
+    | "soroban_commitment"
+    | "disbursement_payout";
+  asset_id: string | null;
+  asset_code: string | null;
+  target_account_id: string | null;
+  amount: string | null;
+  currency: string | null;
+  stellar_tx_hash: string | null;
+  soroban_tx_hash: string | null;
+  commitment_hash: string | null;
+  idempotency_key: string | null;
+  ledger_sequence: number | null;
+  status: string;
+  reconciled?: boolean;
+  network_mode: string;
+  verification_status: string;
+  explorer_tx_url: string | null;
+  explorer_contract_url: string | null;
+  timestamp: string;
+  corporate_action_id?: string;
+  receipt_sha256: string;
+}
+
+export interface ProofListResponse {
+  network_mode: string;
+  explorer_base_url: string;
+  soroban_registry_contract_id: string;
+  total_proofs: number;
+  proofs: TransactionProof[];
+}
+
+export interface CorporateActionProofBundle {
+  schema_version: string;
+  generated_at: string;
+  network_mode: string;
+  asset: {
+    id: string;
+    asset_code: string;
+    issuer_account_id: string;
+    instrument_type: string;
+  };
+  corporate_action: {
+    id: string;
+    action_type: string;
+    declared_amount: string;
+    declared_currency: string;
+    payout_currency: string;
+    status: string;
+  };
+  snapshot: LedgerSnapshot | null;
+  soroban_commitment: CommitmentVerification & {
+    explorer_tx_url: string | null;
+    explorer_contract_url: string | null;
+  };
+  disbursement_proofs: Array<{
+    payment_instruction_id: string;
+    holder_account_id: string;
+    amount: string;
+    status: string;
+    idempotency_key: string;
+    stellar_tx_hash: string | null;
+    explorer_tx_url: string | null;
+    confirmed_at: string | null;
+  }>;
+  accounting_journal_entries: JournalEntry[];
+  reconciliation_report: ReconciliationReport | null;
+  bundle_sha256: string;
+}

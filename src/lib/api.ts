@@ -4,12 +4,16 @@ import type {
   ComplianceDriftEvent,
   ComplianceProvider,
   CorporateAction,
+  CorporateActionProofBundle,
   DeadLetterPayment,
   DisbursementRun,
   JournalEntry,
+  OnChainAuthorizationRecord,
   OverviewResponse,
   PaymentInstruction,
+  ProofListResponse,
   ReconciliationReport,
+  SupplyLedgerEntry,
   TaxWithholdingRecord,
   TokenizedAsset,
   WalletApproval,
@@ -17,6 +21,10 @@ import type {
 
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:8000";
+
+export const STELLAR_EXPLORER_BASE =
+  process.env.NEXT_PUBLIC_STELLAR_EXPLORER_URL?.replace(/\/$/, "") ||
+  "https://stellar.expert/explorer/testnet";
 
 function generateIdempotencyKey(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -233,7 +241,42 @@ export const api = {
     }),
   getExportCsvUrl: (assetId?: string) =>
     `${API_BASE}/v1/accounting/export?format=csv${assetId ? `&asset_id=${assetId}` : ""}`,
+
+  // Proof of Transaction & Ledger Audit Endpoints
+  listSupplyLedger: (assetId: string) =>
+    request<{ entries: SupplyLedgerEntry[] }>(`/v1/assets/${assetId}/supply-ledger`),
+  listAuthorizations: (walletAccountId?: string) =>
+    request<{ authorization_records: OnChainAuthorizationRecord[] }>(
+      `/v1/compliance/authorizations${
+        walletAccountId ? `?wallet_account_id=${encodeURIComponent(walletAccountId)}` : ""
+      }`
+    ),
+  listProofs: (params?: { tx_type?: string; asset_code?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.tx_type) qs.set("tx_type", params.tx_type);
+    if (params?.asset_code) qs.set("asset_code", params.asset_code);
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+    return request<ProofListResponse>(`/v1/proofs${suffix}`);
+  },
+  getCorporateActionProofBundle: (actionId: string) =>
+    request<CorporateActionProofBundle>(`/v1/proofs/corporate-actions/${actionId}`),
 };
+
+export function getStellarExplorerTxUrl(txHash: string): string {
+  return `${STELLAR_EXPLORER_BASE}/tx/${txHash}`;
+}
+
+export function downloadJsonFile(filename: string, payload: unknown): void {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
 
 export function formatNumber(val: string | number | null | undefined, maxDecimals = 4): string {
   if (val === null || val === undefined || val === "") return "0";

@@ -6,13 +6,15 @@ import {
   CalendarClock,
   Camera,
   CheckCircle2,
+  Download,
   LockKeyhole,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
 } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
-import { api, formatNumber, truncateAddress } from "@/lib/api";
+import { TxProofBadge } from "@/components/TxProofBadge";
+import { api, downloadJsonFile, formatNumber, truncateAddress } from "@/lib/api";
 import type { CommitmentVerification, CorporateAction, TokenizedAsset } from "@/lib/types";
 
 export default function CorporateActionsPage() {
@@ -287,12 +289,28 @@ export default function CorporateActionsPage() {
                     )}
 
                     {(ca.status === "finalized" || ca.status === "paid") && (
-                      <button
-                        onClick={() => handleVerifyCommitment(ca.id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
-                      >
-                        <ShieldCheck className="h-3.5 w-3.5" /> Verify Soroban Hash
-                      </button>
+                      <>
+                        <button
+                          onClick={() => handleVerifyCommitment(ca.id)}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5" /> Verify Soroban Hash
+                        </button>
+                        <button
+                          onClick={() =>
+                            runAction(async () => {
+                              const bundle = await api.getCorporateActionProofBundle(ca.id);
+                              downloadJsonFile(
+                                `capira-proof-bundle-${assetMap[ca.asset_id] || "rwa"}-${ca.id.slice(0, 8)}.json`,
+                                bundle
+                              );
+                            }, "Downloaded cryptographic Proof-of-Transaction Audit Bundle")
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+                        >
+                          <Download className="h-3.5 w-3.5" /> Proof Bundle
+                        </button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -334,15 +352,23 @@ export default function CorporateActionsPage() {
                     )}
 
                     {ca.latest_calculation?.commitment_hash && (
-                      <div className="rounded-lg bg-slate-900 text-slate-200 p-3">
+                      <div className="rounded-lg bg-slate-900 text-slate-200 p-3 space-y-1.5">
                         <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                           Soroban SHA-256 Commitment
                         </div>
-                        <div className="mt-1 font-mono-num text-[11px] text-indigo-300 break-all">
+                        <div className="font-mono-num text-[11px] text-indigo-300 break-all">
                           {ca.latest_calculation.commitment_hash.slice(0, 32)}…
                         </div>
+                        {ca.latest_calculation.soroban_tx_hash && (
+                          <div>
+                            <TxProofBadge
+                              txHash={ca.latest_calculation.soroban_tx_hash}
+                              label="TX"
+                            />
+                          </div>
+                        )}
                         {verify && (
-                          <div className="mt-1.5 flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
+                          <div className="flex items-center gap-1 text-[11px] text-emerald-400 font-medium">
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             {verify.verified_on_chain
                               ? "Verified On-Chain (Exact SHA-256 Match)"

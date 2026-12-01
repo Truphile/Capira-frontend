@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Ban, Radar, RefreshCw, ShieldCheck, UserCheck } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
+import { TxProofBadge } from "@/components/TxProofBadge";
 import { api, truncateAddress } from "@/lib/api";
 import type {
   ComplianceDriftEvent,
   ComplianceProvider,
+  OnChainAuthorizationRecord,
   TokenizedAsset,
   WalletApproval,
 } from "@/lib/types";
@@ -14,6 +16,7 @@ import type {
 export default function CompliancePage() {
   const [providers, setProviders] = useState<ComplianceProvider[]>([]);
   const [wallets, setWallets] = useState<WalletApproval[]>([]);
+  const [authRecords, setAuthRecords] = useState<OnChainAuthorizationRecord[]>([]);
   const [driftEvents, setDriftEvents] = useState<ComplianceDriftEvent[]>([]);
   const [assets, setAssets] = useState<TokenizedAsset[]>([]);
   const [loading, setLoading] = useState(true);
@@ -37,16 +40,18 @@ export default function CompliancePage() {
     setLoading(true);
     setError(null);
     try {
-      const [pRes, wRes, dRes, aRes] = await Promise.all([
+      const [pRes, wRes, dRes, aRes, authRes] = await Promise.all([
         api.listProviders(),
         api.listWallets(),
         api.listDrift(),
         api.listAssets(),
+        api.listAuthorizations(),
       ]);
       setProviders(pRes.providers);
       setWallets(wRes.wallets);
       setDriftEvents(dRes.drift_events);
       setAssets(aRes.assets);
+      setAuthRecords(authRes.authorization_records);
       if (aRes.assets.length > 0) setSelectedAsset((prev) => prev || aRes.assets[0].id);
       if (pRes.providers.length > 0) setSelectedProvider((prev) => prev || pRes.providers[0].id);
     } catch (e) {
@@ -427,6 +432,63 @@ export default function CompliancePage() {
                           </button>
                         </div>
                       )}
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* On-Chain Trustline Authorization Transaction Proofs */}
+      <div className="rounded-xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+        <div className="border-b border-slate-200 px-5 py-4 flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-900">
+            On-Chain Trustline Authorization Proofs
+          </h2>
+          <span className="text-xs text-slate-500">
+            {authRecords.length} confirmed Stellar set_trust_line_flags tx(s)
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
+              <tr>
+                <th className="px-5 py-3">Wallet</th>
+                <th className="px-5 py-3">Asset</th>
+                <th className="px-5 py-3">Operation</th>
+                <th className="px-5 py-3">Confirmed At</th>
+                <th className="px-5 py-3 text-right">Stellar TX Proof</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {authRecords.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="px-5 py-6 text-center text-slate-400">
+                    No on-chain trustline authorization transactions recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                authRecords.map((rec) => (
+                  <tr key={rec.id}>
+                    <td className="px-5 py-3 font-mono-num text-xs text-slate-900">
+                      {truncateAddress(rec.wallet_account_id, 10, 6)}
+                    </td>
+                    <td className="px-5 py-3 font-mono-num text-xs font-medium">
+                      {(rec.asset_id && assetMap[rec.asset_id]) || truncateAddress(rec.asset_id)}
+                    </td>
+                    <td className="px-5 py-3">
+                      <StatusBadge
+                        status={rec.operation_type === "authorize" ? "confirmed" : "restricted"}
+                        label={rec.operation_type}
+                      />
+                    </td>
+                    <td className="px-5 py-3 font-mono-num text-xs text-slate-500">
+                      {rec.confirmed_at ? new Date(rec.confirmed_at).toLocaleString() : "Pending"}
+                    </td>
+                    <td className="px-5 py-3 text-right">
+                      <TxProofBadge txHash={rec.stellar_tx_hash} />
                     </td>
                   </tr>
                 ))
